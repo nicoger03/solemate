@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Solemate</title>
+<meta name="claude:search" content="Solemate is a small swipe game for choosing a pair of shoes. Six pairs appear as profile cards; swipe right to like, left to pass, tap a photo to see more pictures, then pick a favourite from the matches. It looks like a dating app with a warm berry-red accent. Also: shoe picker, swipe cards, gift chooser.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#f6f1ec">
+<style>
+  :root {
+    --bg: #f6f1ec;
+    --ink: #1d1a1a;
+    --muted: #7a716c;
+    --berry: #c2183f;
+    --berry2: #ff6a4d;
+    --like: #1fae6b;
+    --nope: #e0393e;
+    --card-r: 22px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    overflow: hidden; overscroll-behavior: none;
+    -webkit-user-select: none; user-select: none; touch-action: manipulation;
+  }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; padding: 0; }
+
+  .app {
+    height: 100%; max-width: 460px; margin: 0 auto; position: relative;
+    padding: calc(env(safe-area-inset-top) + 10px) 14px calc(env(safe-area-inset-bottom) + 14px);
+    display: flex; flex-direction: column;
+  }
+  .screen { display: none; flex: 1; min-height: 0; flex-direction: column; }
+  .screen.on { display: flex; }
+
+  .brand {
+    font-weight: 800; letter-spacing: -0.02em; font-size: 26px;
+    background: linear-gradient(90deg, var(--berry), var(--berry2));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .grad { background: linear-gradient(135deg, var(--berry), var(--berry2)); color: #fff; }
+  .cta {
+    display: block; width: 100%; padding: 17px 20px; border-radius: 999px;
+    font-weight: 700; font-size: 17px; box-shadow: 0 10px 24px rgba(194, 24, 63, .28);
+  }
+  .cta:active { transform: scale(.98); }
+  .ghost { display: block; width: 100%; padding: 14px; color: var(--muted); font-weight: 600; font-size: 15px; }
+
+  /* intro */
+  #intro { justify-content: center; text-align: center; padding: 0 10px; }
+  #intro .brand { font-size: 44px; }
+  .fan { position: relative; height: 230px; margin: 28px 0 30px; }
+  .fan img {
+    position: absolute; left: 50%; top: 0; width: 150px; height: 216px; object-fit: cover;
+    border-radius: 16px; border: 4px solid #fff; box-shadow: 0 12px 28px rgba(40, 20, 10, .18);
+  }
+  .fan img:nth-child(1) { transform: translateX(-118%) rotate(-12deg); }
+  .fan img:nth-child(2) { transform: translateX(18%) rotate(11deg); }
+  .fan img:nth-child(3) { transform: translateX(-50%) translateY(6px); }
+  #intro h1 { font-size: 27px; line-height: 1.15; margin: 0 0 10px; letter-spacing: -0.02em; }
+  #intro p { color: var(--muted); font-size: 16.5px; line-height: 1.45; margin: 0 0 28px; }
+
+  /* deck */
+  .top { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 10px; }
+  .count { color: var(--muted); font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .deck { position: relative; flex: 1; min-height: 0; }
+  .card {
+    position: absolute; inset: 0; border-radius: var(--card-r); overflow: hidden; background: #e9e6e3;
+    box-shadow: 0 14px 34px rgba(40, 20, 10, .16); will-change: transform; touch-action: none;
+  }
+  .card img.photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+  .bars { position: absolute; top: 9px; left: 10px; right: 10px; display: flex; gap: 5px; z-index: 2; }
+  .bars i { flex: 1; height: 4px; border-radius: 2px; background: rgba(0, 0, 0, .16); }
+  .bars i.on { background: #fff; box-shadow: 0 0 0 .5px rgba(0, 0, 0, .25); }
+  .info {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; color: #fff; pointer-events: none;
+    padding: 90px 20px 20px;
+    background: linear-gradient(to top, rgba(0, 0, 0, .82) 0%, rgba(0, 0, 0, .55) 45%, rgba(0, 0, 0, 0) 100%);
+  }
+  .info h2 { margin: 0; font-size: 30px; letter-spacing: -0.02em; line-height: 1.1; }
+  .info h2 span { font-weight: 400; font-size: 21px; opacity: .92; }
+  .info .what { margin: 5px 0 0; font-size: 14.5px; font-weight: 600; opacity: .9; }
+  .info .bio { margin: 9px 0 0; font-size: 16px; line-height: 1.38; }
+  .stamp {
+    position: absolute; top: 44px; z-index: 3; opacity: 0; pointer-events: none;
+    font-weight: 800; font-size: 40px; letter-spacing: .04em; padding: 2px 14px;
+    border: 5px solid; border-radius: 12px; background: rgba(255, 255, 255, .55);
+  }
+  .stamp.like { left: 20px; color: var(--like); transform: rotate(-16deg); }
+  .stamp.nope { right: 20px; color: var(--nope); transform: rotate(16deg); }
+
+  .actions { display: flex; justify-content: center; align-items: center; gap: 22px; padding: 16px 0 2px; }
+  .round {
+    width: 66px; height: 66px; border-radius: 50%; background: #fff; display: grid; place-items: center;
+    box-shadow: 0 6px 18px rgba(40, 20, 10, .14); transition: transform .12s;
+  }
+  .round:active { transform: scale(.9); }
+  .round.small { width: 48px; height: 48px; }
+  .round:disabled { opacity: .35; }
+  .round svg { width: 30px; height: 30px; }
+  .round.small svg { width: 21px; height: 21px; }
+  .hint { text-align: center; color: var(--muted); font-size: 13px; margin: 8px 0 0; min-height: 17px; }
+
+  /* results */
+  #matches, #none, #final { text-align: center; }
+  .scroll { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 6px 2px 10px; }
+  .title { font-size: 38px; font-weight: 800; letter-spacing: -0.03em; margin: 14px 0 6px; font-style: italic; }
+  .sub { color: var(--muted); font-size: 16px; line-height: 1.45; margin: 0 14px 18px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .grid.one { grid-template-columns: minmax(0, 240px); justify-content: center; }
+  .pick {
+    position: relative; border-radius: 18px; overflow: hidden; aspect-ratio: 3 / 4; background: #e9e6e3;
+    box-shadow: 0 8px 20px rgba(40, 20, 10, .12); display: block; width: 100%;
+  }
+  .pick img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .pick b {
+    position: absolute; left: 0; right: 0; bottom: 0; color: #fff; text-align: left; font-size: 17px;
+    padding: 30px 12px 10px; background: linear-gradient(to top, rgba(0, 0, 0, .75), rgba(0, 0, 0, 0));
+  }
+  .pick:active { transform: scale(.97); }
+  #none, #final { justify-content: center; }
+  .big { font-size: 64px; line-height: 1; margin-bottom: 6px; }
+  .hero {
+    width: 210px; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 22px; margin: 4px auto 16px;
+    border: 5px solid #fff; box-shadow: 0 16px 36px rgba(194, 24, 63, .28); transform: rotate(-3deg);
+  }
+  .note { background: #fff; border-radius: 18px; padding: 15px 16px; margin: 0 4px 20px; font-size: 16px; line-height: 1.45; box-shadow: 0 6px 16px rgba(40, 20, 10, .07); }
+  .note small { display: block; color: var(--muted); font-size: 13.5px; margin-top: 6px; }
+  .confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 9; }
+  .confetti i { position: absolute; top: -20px; width: 9px; height: 14px; border-radius: 2px; animation: fall linear forwards; }
+  @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+  @keyframes pop { from { transform: scale(.85); opacity: 0; } to { transform: none; opacity: 1; } }
+  .screen.on.pop > * { animation: pop .35s ease-out both; }
+  @media (max-height: 640px) {
+    .fan { height: 170px; margin: 16px 0 20px; } .fan img { width: 110px; height: 158px; }
+    .info .bio { font-size: 15px; } .hero { width: 160px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <section class="screen on" id="intro">
+    <div class="brand">solemate</div>
+    <div class="fan"><img src="img/s3-1.jpg" alt=""><img src="img/s4-2.jpg" alt=""><img src="img/s2-1.jpg" alt=""></div>
+    <h1>Merry Christmas 🎄</h1>
+    <p>Six singles are waiting under the tree, and one of them is going home with you.<br>Swipe right on the ones you like, left on the ones you don't.</p>
+    <button class="cta grad" id="start">Start swiping</button>
+  </section>
+
+  <section class="screen" id="swipe">
+    <div class="top"><div class="brand">solemate</div><div class="count" id="count"></div></div>
+    <div class="deck" id="deck"></div>
+    <div class="actions">
+      <button class="round" id="bNope" aria-label="Pass"><svg viewBox="0 0 24 24" fill="none" stroke="#e0393e" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <button class="round small" id="bUndo" aria-label="Undo"><svg viewBox="0 0 24 24" fill="none" stroke="#d99a1c" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h10a6 6 0 0 1 0 12H8"/><path d="M8 5L4 9l4 4"/></svg></button>
+      <button class="round" id="bLike" aria-label="Like"><svg viewBox="0 0 24 24" fill="#1fae6b"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.200 2.800 4.500 6.500 4.500c2.100 0 3.900 1.100 5.500 3.200 1.600-2.100 3.400-3.200 5.500-3.200 3.700 0 5.600 3.700 4.100 7.200C19.500 16.400 12 21 12 21z"/></svg></button>
+    </div>
+    <p class="hint" id="hint">Tap the photo for more pictures</p>
+  </section>
+
+  <section class="screen" id="matches">
+    <div class="title brand" id="mTitle">It's a match!</div>
+    <p class="sub" id="mSub"></p>
+    <div class="scroll"><div class="grid" id="grid"></div></div>
+    <button class="ghost" id="again1">Start over</button>
+  </section>
+
+  <section class="screen" id="none">
+    <div class="big">💔</div>
+    <div class="title" style="font-style:normal;font-size:30px">Tough crowd.</div>
+    <p class="sub">You swiped left on all six. They're a bit hurt, but willing to give you a second chance.</p>
+    <button class="cta grad" id="again2">Give them another look</button>
+  </section>
+
+  <section class="screen" id="final">
+    <div class="title brand" id="fTitle"></div>
+    <img class="hero" id="fImg" alt="">
+    <div class="note" id="fNote"></div>
+    <button class="ghost" id="back">Change my mind</button>
+  </section>
+</div>
+<div class="confetti" id="confetti"></div>
+
+<script>
+const SHOES = [
+  { id: 's1', name: 'Stella',  tag: 'ankle boot',     what: 'Black stiletto ankle boots · Stradivarius',
+    bio: 'Sharp heel, soft heart. I get along with every pair of jeans you own.' },
+  { id: 's2', name: 'Toppaz',  tag: 'slingback',      what: 'Polka-dot slingbacks with a bow · Simmi London',
+    bio: 'London girl. Yes, the bow is real. I love long dinners and short walks.' },
+  { id: 's3', name: 'Bruna',   tag: 'knee-high',      what: 'Dark brown slouch boots · Even&Odd',
+    bio: 'Tall, dark and brown. Looking for something serious, at least until spring.' },
+  { id: 's4', name: 'Jeanne',  tag: 'pump',           what: 'Denim high-heel pumps · Even&Odd',
+    bio: 'Casual on paper, not in person. Denim on denim? I dare you.' },
+  { id: 's5', name: 'Noir',    tag: 'fold-over boot', what: 'Black boots with a buckle · Even&Odd',
+    bio: 'A bit dramatic, never boring. I make an entrance so you don\'t have to.' },
+  { id: 's6', name: 'Plateau', tag: 'platform',       what: 'Black platform pumps · Even&Odd',
+    bio: 'I will lift you up. Literally. Low maintenance, very high heels.' },
+];
+const PHOTOS = 4;
+const $ = id => document.getElementById(id);
+const src = (s, n) => `img/${s.id}-${n}.jpg`;
+
+let index = 0, history = [], liked = [], busy = false;
+
+function show(id, pop) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('on', 'pop'));
+  $(id).classList.add('on'); if (pop) $(id).classList.add('pop');
+}
+
+function makeCard(shoe) {
+  const el = document.createElement('div');
+  el.className = 'card';
+  el.innerHTML = `
+    <div class="bars">${'<i></i>'.repeat(PHOTOS)}</div>
+    <img class="photo" src="${src(shoe, 1)}" alt="${shoe.what}" draggable="false">
+    <div class="stamp like">LIKE</div><div class="stamp nope">NOPE</div>
+    <div class="info"><h2>${shoe.name} <span>· ${shoe.tag}</span></h2>
+      <p class="what">${shoe.what}</p><p class="bio">${shoe.bio}</p></div>`;
+  el.photo = 1;
+  setPhoto(el, shoe, 1);
+  return el;
+}
+function setPhoto(el, shoe, n) {
+  el.photo = n;
+  el.querySelector('.photo').src = src(shoe, n);
+  el.querySelectorAll('.bars i').forEach((b, i) => b.classList.toggle('on', i === n - 1));
+}
+
+function render() {
+  const deck = $('deck');
+  deck.innerHTML = '';
+  $('count').textContent = index < SHOES.length ? `${index + 1} / ${SHOES.length}` : '';
+  $('bUndo').disabled = history.length === 0;
+  if (index >= SHOES.length) return finish();
+  // next card underneath, current on top
+  if (index + 1 < SHOES.length) {
+    const under = makeCard(SHOES[index + 1]);
+    under.style.transform = 'scale(.95) translateY(10px)';
+    under.style.pointerEvents = 'none';
+    deck.appendChild(under);
+  }
+  const top = makeCard(SHOES[index]);
+  deck.appendChild(top);
+  attach(top, SHOES[index]);
+}
+
+function attach(el, shoe) {
+  let sx = 0, sy = 0, dx = 0, dy = 0, down = false, t0 = 0;
+  const like = el.querySelector('.like'), nope = el.querySelector('.nope');
+  el.addEventListener('pointerdown', e => {
+    if (busy) return;
+    down = true; sx = e.clientX; sy = e.clientY; dx = dy = 0; t0 = Date.now();
+    el.setPointerCapture(e.pointerId); el.style.transition = 'none';
+  });
+  el.addEventListener('pointermove', e => {
+    if (!down) return;
+    dx = e.clientX - sx; dy = e.clientY - sy;
+    el.style.transform = `translate(${dx}px, ${dy * .35}px) rotate(${dx / 18}deg)`;
+    like.style.opacity = Math.max(0, Math.min(1, dx / 90));
+    nope.style.opacity = Math.max(0, Math.min(1, -dx / 90));
+  });
+  const up = e => {
+    if (!down) return; down = false;
+    const w = el.offsetWidth, fast = Date.now() - t0 < 260;
+    if (Math.abs(dx) < 8 && Math.abs(dy) < 8) {          // a tap: flip through photos
+      const r = el.getBoundingClientRect(), right = e.clientX - r.left > r.width / 2;
+      const n = right ? Math.min(PHOTOS, el.photo + 1) : Math.max(1, el.photo - 1);
+      setPhoto(el, shoe, n);
+      el.style.transform = '';
+      return;
+    }
+    if (Math.abs(dx) > w * .3 || (fast && Math.abs(dx) > 60)) return fly(el, dx > 0);
+    el.style.transition = 'transform .28s cubic-bezier(.2,.9,.3,1.2)';
+    el.style.transform = ''; like.style.opacity = nope.style.opacity = 0;
+  };
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointercancel', up);
+}
+
+function fly(el, isLike) {
+  if (busy) return; busy = true;
+  el.querySelector(isLike ? '.like' : '.nope').style.opacity = 1;
+  el.style.transition = 'transform .34s ease-in';
+  el.style.transform = `translate(${isLike ? 140 : -140}vw, 30px) rotate(${isLike ? 28 : -28}deg)`;
+  const shoe = SHOES[index];
+  history.push({ i: index, like: isLike });
+  if (isLike) liked.push(shoe);
+  $('hint').textContent = '';
+  setTimeout(() => { index++; busy = false; render(); }, 300);
+}
+function swipeButton(isLike) {
+  const top = $('deck').lastElementChild;
+  if (top && !busy && index < SHOES.length) fly(top, isLike);
+}
+function undo() {
+  if (busy || !history.length) return;
+  const h = history.pop();
+  if (h.like) liked = liked.filter(s => s !== SHOES[h.i]);
+  index = h.i; show('swipe'); render();
+}
+function restart() { index = 0; history = []; liked = []; $('hint').textContent = 'Tap the photo for more pictures'; show('swipe'); render(); }
+
+function finish() {
+  if (liked.length === 0) return show('none', true);
+  if (liked.length === 1) { confetti(); return final(liked[0], true); }
+  $('mTitle').textContent = `${liked.length} matches!`;
+  $('mSub').textContent = 'They all swiped right on you too. But only one can come home. Tap your favourite.';
+  const grid = $('grid'); grid.innerHTML = '';
+  liked.forEach(s => {
+    const b = document.createElement('button');
+    b.className = 'pick';
+    b.innerHTML = `<img src="${src(s, 1)}" alt=""><b>${s.name}</b>`;
+    b.onclick = () => { confetti(); final(s, false); };
+    grid.appendChild(b);
+  });
+  show('matches', true);
+}
+
+function final(shoe, only) {
+  $('fTitle').textContent = "It's a match!";
+  $('fImg').src = src(shoe, 1);
+  $('fNote').innerHTML = `<b>You and ${shoe.name}</b> like each other.<br>Show this screen to your boyfriend to meet in person.
+    <small>${shoe.what}. Final say goes to size and fit, so if the first date goes badly you may pick again.</small>`;
+  $('back').textContent = only ? 'Start over' : 'Change my mind';
+  $('back').onclick = only ? restart : () => show('matches');
+  show('final', true);
+}
+
+function confetti() {
+  const box = $('confetti'), colors = ['#c2183f', '#ff6a4d', '#1fae6b', '#f2b632', '#ffffff'];
+  for (let i = 0; i < 70; i++) {
+    const c = document.createElement('i');
+    c.style.left = Math.random() * 100 + '%';
+    c.style.background = colors[i % colors.length];
+    c.style.animationDuration = 1.6 + Math.random() * 1.8 + 's';
+    c.style.animationDelay = Math.random() * .5 + 's';
+    box.appendChild(c);
+  }
+  setTimeout(() => box.innerHTML = '', 4200);
+}
+
+$('start').onclick = () => { show('swipe'); render(); };
+$('bLike').onclick = () => swipeButton(true);
+$('bNope').onclick = () => swipeButton(false);
+$('bUndo').onclick = undo;
+$('again1').onclick = restart;
+$('again2').onclick = restart;
+
+// preload every photo so swiping is instant
+SHOES.forEach(s => { for (let n = 1; n <= PHOTOS; n++) new Image().src = src(s, n); });
+</script>
+</body>
+</html>
